@@ -3,7 +3,7 @@ import { createActivationProjectionDefinition } from './state.js'
 
 export const name = 'dynamic-tools'
 export const PRESET_ID = 'standard-dynamic-tools'
-export const inject = ['tools', 'sessionProjections', 'systemPrompt', 'web', 'agents', 'agentPresets']
+export const inject = ['tools', 'sessionProjections', 'systemPrompt', 'agents', 'agentPresets']
 
 /** Independent preset-scoped dynamic tool catalog; original tools stay mounted. */
 export async function apply(ctx) {
@@ -14,13 +14,20 @@ export async function apply(ctx) {
     ctx.logger.warn(`dynamic-tools: Agent ${agent.id} preset synchronization failed: ${error instanceof Error ? error.message : String(error)}`)
   }
   const sync = async (agent) => {
-    if (usesDynamicPreset(agent)) installer.install(agent)
+    const dynamic = usesDynamicPreset(agent)
+    if (dynamic) installer.install(agent)
     else await installer.remove(agent)
+  }
+  const syncSafely = (agent) => sync(agent).catch((error) => reportSyncError(agent, error))
+  const syncAll = async () => {
+    await Promise.all(ctx.agents.list().map(syncSafely))
+    // Also refresh existing installations after late tool registrations.
+    installer.reconcileAll()
   }
 
   // Direct creation binds the preset during setup, before agent/created.
   ctx.on('agent/created', ({ agent }) => {
-    if (usesDynamicPreset(agent)) installer.install(agent)
+    void syncSafely(agent)
   })
   ctx.on('agent/disposed', ({ agent }) => {
     void installer.remove(agent).catch((error) => reportSyncError(agent, error))
@@ -29,11 +36,15 @@ export async function apply(ctx) {
   ctx.on('agent-preset/selected', (sessionId) => {
     const agent = ctx.agents.get(sessionId)
     if (agent === undefined) return
-    return sync(agent).catch((error) => reportSyncError(agent, error))
+    return syncSafely(agent)
   })
   // Skills and late providers can introduce mapped tools after agent creation.
-  ctx.on('tools/change', installer.reconcileAll)
+  // recompose() emits this after binding a different preset, so it is also
+  // the reliable existing-Agent switch path (the selection is a Session event).
+  ctx.on('tools/change', () => {
+    void syncAll()
+  })
   // A blank Agent may already exist when this preset/plugin is first activated.
   ctx.effect(() => () => installer.dispose(), 'dynamic-tools.agents')
-  await Promise.all(ctx.agents.list().map(sync))
+  await syncAll()
 }

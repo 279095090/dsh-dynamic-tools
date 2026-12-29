@@ -1,14 +1,14 @@
 # Standard Dynamic Tools
 
-Adds an independent experimental `standard-dynamic-tools` preset for DSH `0.2.2-rc.5`.
+Adds an independent experimental `standard-dynamic-tools` preset for DSH `0.4.0-rc.1` and compatible `0.4.x` releases.
 The original Standard preset and every original tool implementation, description, schema, and execute function remain unchanged.
 
 ## Behavior
 
-The initial catalog contains eleven core tools plus `tool_activate`:
+The initial catalog contains the core file, shell, interaction, planning, and skill tools plus `tool_activate`:
 
-- `read`, `read_image`, `write`, `edit`, `glob`, `grep`, `pwsh`
-- `working_directory`, `ask_user_question`, `todo_write`, `skill`
+- `read`, `read_image`, `write`, `apply_patch`, `edit`, `glob`, `grep`
+- `bash` or `pwsh` according to platform, `ask_user_question`, `todo_write`, `skill`
 
 `tool_activate` exposes ten capability groups: `context`, `delivery`, `delegation`, `goals`, `jobs`, `memory`, `office`, `plugins`, `schedule`, and `web`.
 Activate the smallest set needed for the task. Newly activated schemas appear on the **next model step** and remain active for the rest of the session.
@@ -17,17 +17,18 @@ Activation is monotonic by design: tools are not repeatedly hidden and reshown. 
 
 ## How it works
 
-- Each managed Agent receives local registrations containing the **exact original ToolDefinition object** plus a step-time `when` condition.
-- An inactive tool is omitted from both model declarations and executable lookup; this is not merely prompt guidance.
+- Each inactive capability group is hidden with an Agent-scoped `tools.restrict({ deny })` filter. Original registrations and their own availability conditions remain untouched.
+- An inactive tool is omitted from both model declarations and executable lookup; this is not merely prompt guidance. Activating a group disposes only that group's restriction.
 - Successful `tool_activate` calls are reconstructed from the existing `tool/call` and `tool/result` session events through a pure projection. No custom Session event type is introduced, and resume/fork replay restores active groups.
-- Web activation preserves the original provider-readiness conditions for `web_search` and `web_fetch`.
-- Late registrations, removals, and replacements are reconciled by rebuilding the Agent-local shadows against the current inherited catalog; stale definitions are not retained.
+- Web activation preserves the original provider-readiness conditions for `web_search` and `web_fetch` because the original definitions are not shadowed.
+- Restrictions deny by tool name, so late registrations, removals, and replacements need no shadow rebuilding.
 - Native Office render/convert/recalculate tools keep their original skill-load gate. The `office` group only defers `load_workspace_dependencies`.
-- Unmapped tools fail open and remain available. If a mapped tool is already registered in the exact Agent scope and cannot be shadowed, the plugin logs a warning and leaves it available rather than blocking Agent creation.
+- Unmapped tools fail open and remain available. A scope's own registrations are exempt from inherited-tool restrictions, so if a mapped tool is already registered in the exact Agent scope, the plugin logs a warning and leaves it available rather than blocking Agent creation.
+- Mnemon-managed delegated sessions whose host-assigned id starts with `mnemon-` keep the `memory` group ungated. Those runs enforce their own tool allowlist and cannot use `tool_activate` to release the gate; other capability groups stay deferred, and ordinary subagents are unaffected.
 
 ## Install
 
-Requires a base-backed DSH `0.2.2-rc.5` profile with the Standard preset services.
+Requires a base-backed DSH `0.4.0-rc.1` profile with the Standard preset services. The package declares `^0.4.0-rc.1`.
 
 ```sh
 git clone https://github.com/279095090/dsh-dynamic-tools.git
@@ -67,7 +68,7 @@ The suite compares the copied preset with the installed Standard preset and test
 
 - This is an experiment pinned to the reviewed DSH version. `engines.dsh` prevents silently carrying the reviewed catalog into another DSH release.
 - The preset copies the Standard composition; future Standard additions need explicit review. Unknown tools are never hidden automatically.
-- Existing Agent-scope tool registrations that cannot be shadowed remain visible, so actual default counts can vary with third-party plugins.
+- Existing Agent-scope tool registrations are exempt from restrictions and remain visible, so actual default counts can vary with third-party plugins.
 - Some original static prompt sections are registration-scoped rather than step-scoped and may remain as short guidance even while their tool schema is deferred. Tool schemas provide the main savings.
 - The automated test uses a scoped-registry fake to validate state and lifecycle mechanics. Real provider token and end-to-end model behavior require fresh-session A/B tests.
 - Roll back by selecting the original **Standard** preset. Disable or remove `@local/dsh-dynamic-tools` to remove the experimental preset entirely. No `app.asar` files or original tool packages are edited.

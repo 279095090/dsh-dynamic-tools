@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-dynamic-tools",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "description": "Independent experimental preset with core tools and durable, on-demand capability groups.",
   "license": "MIT",
@@ -27,7 +27,7 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "0.2.2-rc.5"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {

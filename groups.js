@@ -5,19 +5,20 @@ export const CORE_TOOLS = Object.freeze([
   'read',
   'read_image',
   'write',
+  'apply_patch',
   'edit',
   'glob',
   'grep',
+  'bash',
   'pwsh',
-  'working_directory',
   'ask_user_question',
   'todo_write',
   'skill',
 ])
 
 /**
- * Reviewed DSH 0.2.2-rc.5 capability groups. Tools not listed here are never
- * hidden. Late registrations are reconciled, while native Office render tools
+ * Reviewed DSH 0.4.0-rc.1 capability groups. Tools not listed here are never
+ * hidden. Name restrictions cover late registrations, while native Office render tools
  * deliberately stay under their original skill-load condition.
  */
 export const GROUPS = Object.freeze([
@@ -33,8 +34,8 @@ export const GROUPS = Object.freeze([
   },
   {
     id: 'delegation',
-    summary: 'subagents, agent messaging, and workflows',
-    tools: ['list_agents', 'list_subagent_models', 'send_message', 'subagent', 'subagent_fork', 'wait_agent', 'workflow'],
+    summary: 'subagents and agent messaging',
+    tools: ['list_agents', 'list_subagent_models', 'send_message', 'subagent', 'subagent_claude_code', 'subagent_fork', 'wait_agent'],
   },
   {
     id: 'goals',
@@ -65,7 +66,7 @@ export const GROUPS = Object.freeze([
   {
     id: 'plugins',
     summary: 'DSH plugin and bundle management',
-    tools: ['plugin_manager'],
+    tools: ['cordis_inspect', 'plugin_manager'],
   },
   {
     id: 'schedule',
